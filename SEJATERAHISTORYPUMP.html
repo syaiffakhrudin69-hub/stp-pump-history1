@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>STP Pump History — Sejahtera Tridaya Prima</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0B0B0B; color: #F3F4F6; }
+    @media print {
+      body { background: #FFFFFF !important; color: #111827 !important; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-[#09090B] font-sans antialiased selection:bg-[#E5B94C] selection:text-black">
+  <div class="w-full max-w-md sm:max-w-lg md:max-w-xl bg-[#121212] min-h-screen flex flex-col border-x border-[#262626]">
+
+    <header class="sticky top-0 z-30 bg-[#121212]/95 border-b border-[#242424] px-4 py-3 flex items-center justify-between no-print">
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-1 rounded-lg bg-[#F4F4F5] text-[#0D2B7A] font-black text-xs">STP</span>
+        <h1 id="header-title" class="text-base font-bold text-white">Dashboard</h1>
+      </div>
+      <button onclick="syncFromCloud(true)" class="px-3 py-1.5 rounded-xl bg-[#1E1E1E] border border-[#2E2E2E] text-xs font-semibold text-[#E5B94C] flex items-center gap-1.5">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sinkronkan
+      </button>
+    </header>
+
+    <div id="sync-banner" class="bg-[#171717] border-b border-[#242424] px-4 py-1.5 text-[11px] text-amber-400 no-print">
+      Memuat status koneksi...
+    </div>
+
+    <main class="flex-1 pb-24 overflow-y-auto px-4 pt-4 space-y-4">
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section id="view-dashboard" class="space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">STP Pump History</h2>
+          <p class="text-xs text-gray-400">PT Sejahtera Tridaya Prima • Monitoring &amp; Kerusakan Pompa</p>
+        </div>
+
+        <input type="text" id="search-input" oninput="renderDashboard()" placeholder="Cari nomor lambung, tipe, atau nomor seri..." class="w-full bg-[#1E1E1E] text-sm text-white px-3.5 py-2.5 rounded-xl border border-[#2E2E2E] focus:outline-none focus:border-[#E5B94C]" />
+
+        <div id="pump-list" class="space-y-3"></div>
+      </section>
+
+      <!-- VIEW 2: DETAIL POMPA -->
+      <section id="view-detail" class="hidden space-y-4">
+        <button onclick="navigateTo('dashboard')" class="text-xs font-bold text-[#E5B94C] flex items-center gap-1 no-print">
+          <i data-lucide="chevron-left" class="w-4 h-4"></i> Kembali ke Dashboard
+        </button>
+
+        <div class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 id="detail-title" class="text-lg font-extrabold text-white">-</h2>
+            <span id="detail-status" class="px-2.5 py-1 rounded text-[10px] font-extrabold bg-[#2E7D32] text-white">-</span>
+          </div>
+          <p id="detail-meta" class="text-xs text-gray-400 font-mono">-</p>
+          <p id="detail-loc" class="text-xs text-gray-300">-</p>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white">Riwayat Kerusakan &amp; HM</h3>
+          <button onclick="openDamageModal()" class="px-3 py-1.5 rounded-xl bg-[#E5B94C] text-black text-xs font-extrabold flex items-center gap-1 no-print">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Catat Kerusakan
+          </button>
+        </div>
+
+        <div id="detail-logs" class="space-y-3"></div>
+      </section>
+
+      <!-- VIEW 3: TAMBAH UNIT -->
+      <section id="view-tambah" class="hidden space-y-3">
+        <h2 class="text-base font-bold text-white">Tambah Unit Pompa Baru</h2>
+        <form onsubmit="handleCreatePump(event)" class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-2xl p-4 space-y-3">
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Nomor Lambung *</label>
+            <input type="text" id="new-hull" required placeholder="Contoh: H-04" class="w-full bg-[#121212] text-sm text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Tipe Pompa *</label>
+            <select id="new-type" class="w-full bg-[#121212] text-sm text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]">
+              <option value="HH200HS">HH200HS</option>
+              <option value="HH200C5">HH200C5</option>
+              <option value="HH150HS">HH150HS</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Nomor Seri *</label>
+            <input type="text" id="new-serial" required placeholder="Contoh: STP-HH200-9104" class="w-full bg-[#121212] text-sm font-mono text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Kapasitas</label>
+            <input type="text" id="new-cap" value="650 m³/h" class="w-full bg-[#121212] text-sm text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Lokasi *</label>
+            <input type="text" id="new-loc" required placeholder="Contoh: Pit Utama - Sump Barat" class="w-full bg-[#121212] text-sm text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Status</label>
+            <select id="new-status" class="w-full bg-[#121212] text-sm text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]">
+              <option value="OPERASIONAL">OPERASIONAL</option>
+              <option value="PERLU PERBAIKAN">PERLU PERBAIKAN</option>
+              <option value="RUSAK">RUSAK</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#E5B94C] text-black font-extrabold text-sm">Simpan Unit Pompa</button>
+        </form>
+      </section>
+
+      <!-- VIEW 4: PENGATURAN -->
+      <section id="view-pengaturan" class="hidden space-y-3">
+        <h2 class="text-base font-bold text-white">Pengaturan Web App URL</h2>
+        <div class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-2xl p-4 space-y-3">
+          <p class="text-xs text-gray-400">Tempel URL Web App Google Apps Script (berakhiran /exec) agar data tersimpan ke semua orang:</p>
+          <input type="url" id="api-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-[#121212] text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          <button onclick="saveApiUrl()" class="w-full py-2.5 rounded-xl bg-[#E5B94C] text-black font-extrabold text-xs">Simpan URL &amp; Sinkronkan</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- MODAL KERUSAKAN -->
+    <div id="damage-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 no-print">
+      <div class="bg-[#1E1E1E] border border-[#333333] w-full max-w-md rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-[#2C2C2C] pb-2">
+          <h3 class="text-sm font-extrabold text-white">Tambah Catatan Kerusakan</h3>
+          <button onclick="closeDamageModal()" class="text-xs text-gray-400 hover:text-white">Tutup</button>
+        </div>
+        <form onsubmit="handleSaveLog(event)" class="space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" id="log-date" required class="bg-[#121212] text-xs text-white px-3 py-2 rounded-xl border border-[#2E2E2E]" />
+            <input type="time" id="log-time" required class="bg-[#121212] text-xs text-white px-3 py-2 rounded-xl border border-[#2E2E2E]" />
+          </div>
+          <input type="number" step="0.1" id="log-hm" required placeholder="Hours Meter / HM (contoh: 4520.5)" class="w-full bg-[#121212] text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          <input type="text" id="log-title" required placeholder="Judul Kerusakan" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          <textarea id="log-desc" rows="2" required placeholder="Deskripsi masalah" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]"></textarea>
+          <input type="text" id="log-solution" required placeholder="Solusi / Perbaikan" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          <input type="text" id="log-tech" required placeholder="Nama Mekanik" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]" />
+          <select id="log-work-status" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]">
+            <option value="Proses">Proses</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+          <select id="log-pump-status" class="w-full bg-[#121212] text-xs text-white px-3 py-2.5 rounded-xl border border-[#2E2E2E]">
+            <option value="">-- Pertahankan Status Unit --</option>
+            <option value="OPERASIONAL">OPERASIONAL</option>
+            <option value="PERLU PERBAIKAN">PERLU PERBAIKAN</option>
+            <option value="RUSAK">RUSAK</option>
+          </select>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E5B94C] text-black font-extrabold text-xs">Simpan Catatan</button>
+        </form>
+      </div>
+    </div>
+
+    <nav class="fixed bottom-0 w-full max-w-md sm:max-w-lg md:max-w-xl bg-[#161616] border-t border-[#262626] grid grid-cols-4 py-2 no-print">
+      <button onclick="navigateTo('dashboard')" class="flex flex-col items-center text-[11px] text-[#E5B94C] font-semibold">
+        <i data-lucide="gauge" class="w-5 h-5 mb-0.5"></i> Dashboard
+      </button>
+      <button onclick="navigateTo('tambah')" class="flex flex-col items-center text-[11px] text-gray-400">
+        <i data-lucide="plus-square" class="w-5 h-5 mb-0.5"></i> Tambah Unit
+      </button>
+      <button onclick="window.print()" class="flex flex-col items-center text-[11px] text-gray-400">
+        <i data-lucide="printer" class="w-5 h-5 mb-0.5"></i> Cetak PDF
+      </button>
+      <button onclick="navigateTo('pengaturan')" class="flex flex-col items-center text-[11px] text-gray-400">
+        <i data-lucide="settings" class="w-5 h-5 mb-0.5"></i> Pengaturan
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    // TEMPEL LINK /exec GOOGLE APPS SCRIPT ANDA DI ANTARA TANDA KUTIP DI BAWAH INI:
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyxVjEQ8K3B6Vd4A560ySVZafVmsMu7sRi4tmUt3YYa3yUpI6VpgMgUr212oEq9H9gf/exec';
+
+    const STORAGE_KEY = 'STP_PUMP_DB_V2';
+    const URL_KEY = 'STP_PUMP_URL_V2';
+
+    const SEED = {
+      pumps: [
+        { id: 'p-1', hullNumber: 'H-01', type: 'HH200HS', serialNumber: 'STP-HH200-8841', capacity: '650 m³/h', location: 'Pit Utama - Sump Barat', status: 'OPERASIONAL' },
+        { id: 'p-2', hullNumber: 'H-02', type: 'HH200C5', serialNumber: 'STP-C5-7710', capacity: '720 m³/h', location: 'Settling Pond 02', status: 'PERLU PERBAIKAN' }
+      ],
+      logs: []
+    };
+
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || structuredClone(SEED);
+    let activePumpId = db.pumps[0]?.id || null;
+
+    function getApiUrl() {
+      return (localStorage.getItem(URL_KEY) || DEFAULT_API_URL || '').trim();
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    async function sendCloud(payload) {
+      saveLocal();
+      const url = getApiUrl();
+      if (!url) return;
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function syncFromCloud(notify = false) {
+      const url = getApiUrl();
+      const input = document.getElementById('api-url-input');
+      if (input) input.value = url;
+      const banner = document.getElementById('sync-banner');
+
+      if (!url) {
+        banner.textContent = 'Mode Lokal: Isi DEFAULT_API_URL di index.html atau di menu Pengaturan agar tersimpan ke semua orang.';
+        banner.className = 'bg-[#171717] border-b border-[#242424] px-4 py-1.5 text-[11px] text-amber-400 no-print';
+        renderDashboard();
+        return;
+      }
+
+      try {
+        const res = await fetch(`${url}?action=getAll&t=${Date.now()}`);
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.pumps) && Array.isArray(data.logs)) {
+          db = { pumps: data.pumps, logs: data.logs };
+          saveLocal();
+          banner.textContent = 'Terhubung ke Google Sheets — Data tersimpan untuk semua pengguna';
+          banner.className = 'bg-[#171717] border-b border-[#242424] px-4 py-1.5 text-[11px] text-[#4CAF50] no-print';
+          renderAll();
+          if (notify) alert('Data berhasil disinkronkan!');
+        }
+      } catch {
+        banner.textContent = 'Gagal memuat dari server — menampilkan data lokal';
+      }
+    }
+
+    function saveApiUrl() {
+      const val = document.getElementById('api-url-input').value.trim();
+      localStorage.setItem(URL_KEY, val);
+      syncFromCloud(true);
+    }
+
+    function navigateTo(view, pumpId = null) {
+      ['dashboard', 'detail', 'tambah', 'pengaturan'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+      });
+      document.getElementById(`view-${view}`).classList.remove('hidden');
+      if (pumpId) activePumpId = pumpId;
+      if (view === 'detail') renderDetail();
+      if (view === 'dashboard') renderDashboard();
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const q = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+      const list = document.getElementById('pump-list');
+      const items = db.pumps.filter(p => !q || p.hullNumber.toLowerCase().includes(q) || p.type.toLowerCase().includes(q) || p.serialNumber.toLowerCase().includes(q));
+      list.innerHTML = items.map(p => `
+        <div onclick="navigateTo('detail', '${p.id}')" class="cursor-pointer bg-[#1E1E1E] hover:bg-[#252525] border border-[#2E2E2E] rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <div class="font-extrabold text-white">${p.hullNumber} • <span class="text-[#E5B94C]">${p.type}</span></div>
+            <div class="text-xs text-gray-400 font-mono">${p.serialNumber}</div>
+            <div class="text-xs text-gray-400 mt-1">${p.location}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded text-[10px] font-extrabold ${p.status === 'OPERASIONAL' ? 'bg-[#2E7D32] text-white' : p.status === 'PERLU PERBAIKAN' ? 'bg-[#E5B94C] text-black' : 'bg-[#C62828] text-white'}">${p.status}</span>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderDetail() {
+      const p = db.pumps.find(x => x.id === activePumpId) || db.pumps[0];
+      if (!p) return;
+      document.getElementById('detail-title').textContent = `${p.hullNumber} • ${p.type}`;
+      document.getElementById('detail-status').textContent = p.status;
+      document.getElementById('detail-meta').textContent = `SN: ${p.serialNumber} | Kapasitas: ${p.capacity}`;
+      document.getElementById('detail-loc').textContent = `Lokasi: ${p.location}`;
+
+      const logs = db.logs.filter(l => l.pumpId === p.id);
+      document.getElementById('detail-logs').innerHTML = logs.length
+        ? logs.map(l => `
+          <div class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-2xl p-4 space-y-1.5">
+            <div class="flex justify-between text-xs font-mono text-[#E5B94C]">
+              <span>${l.date} ${l.time}</span>
+              <span>HM: ${l.hm} Jam</span>
+            </div>
+            <div class="text-sm font-bold text-white">${l.title}</div>
+            <p class="text-xs text-gray-300">${l.desc}</p>
+            <p class="text-xs text-gray-400">Solusi: ${l.solution}</p>
+            <div class="text-[11px] text-gray-400 pt-1 border-t border-[#2A2A2A]">Mekanik: ${l.tech} • ${l.workStatus}</div>
+          </div>
+        `).join('')
+        : `<div class="bg-[#1E1E1E] border border-[#2E2E2E] rounded-2xl p-4 text-xs text-gray-400">Belum ada catatan kerusakan.</div>`;
+      lucide.createIcons();
+    }
+
+    function openDamageModal() {
+      const now = new Date();
+      document.getElementById('log-date').value = now.toISOString().slice(0, 10);
+      document.getElementById('log-time').value = now.toTimeString().slice(0, 5);
+      document.getElementById('damage-modal').classList.remove('hidden');
+    }
+
+    function closeDamageModal() {
+      document.getElementById('damage-modal').classList.add('hidden');
+    }
+
+    async function handleSaveLog(e) {
+      e.preventDefault();
+      const log = {
+        id: `log-${Date.now()}`,
+        pumpId: activePumpId,
+        date: document.getElementById('log-date').value,
+        time: document.getElementById('log-time').value,
+        hm: document.getElementById('log-hm').value,
+        title: document.getElementById('log-title').value.trim(),
+        desc: document.getElementById('log-desc').value.trim(),
+        solution: document.getElementById('log-solution').value.trim(),
+        tech: document.getElementById('log-tech').value.trim(),
+        workStatus: document.getElementById('log-work-status').value
+      };
+      db.logs.unshift(log);
+
+      const nextStatus = document.getElementById('log-pump-status').value;
+      let pump = null;
+      if (nextStatus) {
+        const idx = db.pumps.findIndex(x => x.id === activePumpId);
+        if (idx > -1) {
+          db.pumps[idx].status = nextStatus;
+          pump = db.pumps[idx];
+        }
+      }
+
+      e.target.reset();
+      closeDamageModal();
+      renderDetail();
+      renderDashboard();
+      await sendCloud({ action: 'saveLog', log, pump });
+    }
+
+    async function handleCreatePump(e) {
+      e.preventDefault();
+      const pump = {
+        id: `p-${Date.now()}`,
+        hullNumber: document.getElementById('new-hull').value.trim().toUpperCase(),
+        type: document.getElementById('new-type').value,
+        serialNumber: document.getElementById('new-serial').value.trim().toUpperCase(),
+        capacity: document.getElementById('new-cap').value.trim() || '-',
+        location: document.getElementById('new-loc').value.trim(),
+        status: document.getElementById('new-status').value
+      };
+      db.pumps.push(pump);
+      activePumpId = pump.id;
+      e.target.reset();
+      navigateTo('dashboard');
+      await sendCloud({ action: 'savePump', pump });
+    }
+
+    function renderAll() {
+      renderDashboard();
+      if (!document.getElementById('view-detail').classList.contains('hidden')) renderDetail();
+    }
+
+    renderAll();
+    syncFromCloud(false);
+    lucide.createIcons();
+  </script>
+</body>
+</html>
